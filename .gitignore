@@ -8,6 +8,11 @@ out/
 # Remotion 的本地缓存
 .remotion/
 
+# Python 虚拟环境（旁白 TTS 用，每台机器自己建）
+.venv/
+__pycache__/
+*.pyc
+
 # 编辑器与系统垃圾
 .DS_Store
 Thumbs.db

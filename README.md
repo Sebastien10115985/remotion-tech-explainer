@@ -3,23 +3,62 @@
 一条 30 秒、1920×1080、30fps 的深色技术讲解片，风格参考「代码渲染」类技术视频：
 左上编号标题、右上 URL 胶囊、细分隔线、圆角容器 + 标签、底部烧录字幕。
 
+这条骨架后来长成了主项目：**「宏观与行业景气动态观察看板」讲解片**，16 幕、1920×1080/30fps、3546 帧 ≈ 118 秒，带 16 条 AI 旁白，有深色（`ChinaPages`）和浅色暖亮（`ChinaPagesLight`）两版，成片 `out\china-pages.mp4` / `out\china-macro-analysis.mp4`。骨架本身只当模板留着。
+
 已经在这台机器上跑通：`npm install` → 渲染静帧 → 渲染整片。
 
 ## 一、需要什么
 
 | 必需 | 说明 |
 |---|---|
-| Node.js ≥ 18（这里用的是 v22） | Remotion 本质是跑一个 React 项目 |
-| npm / pnpm | 装依赖 |
+| Node.js ≥ 18（**本机 v24.24.0**，npm 11.21.3） | Remotion 本质是跑一个 React 项目。18 / 20 / 22 / 24 都能跑，别用 16 |
+| npm（或 pnpm / yarn） | 装依赖 |
 | Chrome Headless Shell | Remotion 用它逐帧截图再编码，**不用装 Chrome，一条命令自动下**（约 100MB） |
-| 中文字体 | 系统里要有 Noto Sans CJK / 苹方 / 微软雅黑之一，否则中文会变方块 |
+| 中文字体 | 系统里要有 Noto Sans CJK / 苹方 / 微软雅黑之一，否则中文会变方块（Windows 11 自带微软雅黑） |
 
-**不需要**：ffmpeg、PR、AE、显卡。CPU 够就行，渲染速度 ≈ 每帧 0.1–0.3 秒（4 并发、1080p）。
+**渲染视频不需要** ffmpeg、PR、AE、显卡，CPU 够就行（本机 i7-1360P / 12 核 16 线程 / 32 GB，整片 118 秒约 5 分钟，≈ 每帧 0.1 秒）。
+**但重做旁白要用 ffmpeg + ffprobe**：`scripts/trim_narration.py` 靠它量出真正的说话起止再精裁静音，量成片时长、抽帧核画面也都用它。
 
 ```bash
-node -v          # 建议 20 / 22
-npx remotion browser ensure   # 首次必做：下载 Headless Shell
+node -v                        # 本机 v24.24.0；18 以上都行
+npx remotion browser ensure    # 首次必做：下载 Headless Shell
 ```
+
+## 一之补、换一台机器，先装这些
+
+新电脑上做这个项目（或别的 Remotion 项目）要装的东西，按下面的清单一次装完；`winget` 命令在 Windows 11 自带，装完记得**重开一个终端**让 PATH 生效。
+
+| 工具 | 干什么用 | 一条命令装 | 装完验证 |
+|---|---|---|---|
+| **Node.js 24 LTS** | 跑 Remotion、npm、所有前端工具链 | `winget install OpenJS.NodeJS.24` | `node -v` → v24.x，`npm -v` → 11.x |
+| **Git for Windows** | 版本管理、clone gitee/github 仓库（自带 Git Bash） | `winget install Git.Git` | `git --version` |
+| **VS Code** | 改代码、看 diff（`code .` 直接开当前目录） | `winget install Microsoft.VisualStudioCode` | `code --version` |
+| **ffmpeg（full build）** | 旁白精裁、量音频/视频时长、抽帧查画面 | `winget install Gyan.FFmpeg` | `ffmpeg -version`、`ffprobe -version` |
+| **Python 3.13** | 只在要**重新生成 AI 旁白**时才需要（edge-tts） | `winget install Python.Python.3.13` | `py -3.13 --version` |
+| （可选）**nvm-windows** | 一台机器要多个 Node 版本时用它切 | `winget install CoreyButler.NVMforWindows` | `nvm version` |
+
+**不用装**：Chrome / Chromium（Remotion 自己下 Headless Shell）、PR / AE / 剪映、显卡驱动以外的任何东西。
+
+装完三步把这个项目跑起来：
+
+```powershell
+git clone https://gitee.com/SebastienKwg/remotion-tech-explainer.git
+cd remotion-tech-explainer
+npm install
+npx remotion browser ensure      # 首次：下 Headless Shell，约 100MB
+npm run dev                      # 打开 Studio 预览
+```
+
+四个容易踩的坑：
+
+1. **PATH 没生效**：winget 装完不重开终端，`node` 会找不到。自查 `where.exe node`，第一条应该是 `C:\Program Files\nodejs\node.exe`。（顺带一提：我这台机器上如果从某些内嵌运行时里跑，`node -v` 会显示 22，那是别的程序带的 Node，不是系统那个 24。）
+2. **Python 别用微软商店别名**：直接敲 `python` 可能跳到应用商店的占位程序。用 `py -3.13` 或写全路径。
+3. **装 Python 包一律进 venv**：这台机器上 `pip install --user` 是被系统禁掉的（报 "User site-packages are disabled"），全局 `pip install` 又常撞权限错误。`py -3.13 -m venv .venv` 之后用 `.\.venv\Scripts\pip` 装，最省事。
+4. **磁盘要留够**：`node_modules` 约 1.1 GB，Remotion 的 Chromium 缓存几百 MB，成片几十 MB，留 5 GB 富余比较稳。
+
+**换机器时不用带**：`node_modules/`（`npm install` 重建）、`out/`（重渲即可），两者都在 `.gitignore` 里。仓库只有 90 个文件 / 2.7 MB。
+
+本机实测环境（写文档时）：Windows 11 专业版 build 26300 · i7-1360P 12 核 16 线程 · 32 GB · Node v24.24.0 · npm 11.21.3 · Git 2.56.0 · ffmpeg 9.1 full build · Python 3.11.6 / 3.15.3（旁白 venv 建在 3.13 上）。
 
 ## 二、目录结构
 
@@ -61,10 +100,17 @@ npm install
 
 npm run dev        # 打开 Studio（浏览器预览，可拖动时间轴）
 npm run still      # 导出一张静帧检查排版
-npm run render     # 导出 out/tech-explainer.mp4
+npm run render     # 注意：出的是旧骨架片 out/tech-explainer.mp4，不是看板片
 ```
 
-Studio 里有两部片子：`TechExplainer`（旧的三幕骨架）和 `ChinaPages`（看板 15 幕，本片）。改看板看第七章。
+Studio 里有四部片子：`TechExplainer`（旧的三幕骨架）、`DentalSourcing`（牙科那条），以及看板片的深浅两版——`ChinaPages`（深色）和 `ChinaPagesLight`（浅色暖亮），各 16 幕。改看板看第七章。
+
+看板两版的真实渲染命令（**`npm run render` 跑不到它们**）：
+
+```powershell
+npx remotion render src/index.ts ChinaPages      out\china-pages.mp4
+npx remotion render src/index.ts ChinaPagesLight out\china-macro-analysis.mp4
+```
 
 只想看某几秒：
 
@@ -86,11 +132,12 @@ npx remotion render src/index.ts TechExplainer out/clip.mp4 --frames=0-150
 - **音频在哪**：`public/audio/<幕号>.mp3`，一页一条，`00.mp3` … `15.mp3`。
 - **怎么生成**：`scripts/make_narration.py` 直接读 `src/data/chinaPages.ts` 里的 `caption`，逐条合成，所以改完文案重跑一遍就换音，不用手工对文件。合成完再跑 `scripts/trim_narration.py` 剪掉首尾静音（它先用 `silencedetect` 量出真正的说话起止，再精确裁切，语音前留 0.06 秒、语音后留 0.14 秒，尾音不会被剪断）。
   ```powershell
-  python -m venv %TEMP%\tts-venv                     # 只第一次
-  %TEMP%\tts-venv\Scripts\pip install edge-tts
-  %TEMP%\tts-venv\Scripts\python scripts\make_narration.py
-  %TEMP%\tts-venv\Scripts\python scripts\trim_narration.py
+  py -3.13 -m venv .venv                                # 只第一次；用 py 启动器，别直接敲 python
+  .\.venv\Scripts\pip install edge-tts
+  .\.venv\Scripts\python scripts\make_narration.py
+  .\.venv\Scripts\python scripts\trim_narration.py
   ```
+  虚拟环境放项目内的 `.venv/`（已在 `.gitignore` 里，不会进仓库）。**换机器时要重建**，不能照搬：以前本机用的是 `%TEMP%\tts-venv`，那是拿某个内嵌 Python 3.13 建的，路径绑死在别人机器上。
   原始未剪的音频落在 `public/audio/`，进成品前先挪到 `public/audio_raw/`（`trim_narration.py` 就是从这个目录读），干净版再写回 `public/audio/`。
   音色默认 `zh-CN-YunxiNeural`（清亮年轻男声、访谈感），语速 `-4%`；想换成纪录片腔改 `VOICE` 为 `zh-CN-YunjianNeural`，播音腔用 `zh-CN-YunyangNeural`，女声 `zh-CN-XiaoxiaoNeural`。
 - **怎么接进画面**：`src/compositions/ChinaPages.tsx` 每幕末尾一句 `<Audio src={staticFile(`audio/${scene.no}.mp3`)} />`，挂在 `<Series.Sequence>` 里，所以旁白永远从本幕第 0 帧开口。
