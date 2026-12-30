@@ -94,7 +94,7 @@ npx remotion render src/index.ts TechExplainer out/clip.mp4 --frames=0-150
   原始未剪的音频落在 `public/audio/`，进成品前先挪到 `public/audio_raw/`（`trim_narration.py` 就是从这个目录读），干净版再写回 `public/audio/`。
   音色默认 `zh-CN-YunxiNeural`（清亮年轻男声、访谈感），语速 `-4%`；想换成纪录片腔改 `VOICE` 为 `zh-CN-YunjianNeural`，播音腔用 `zh-CN-YunyangNeural`，女声 `zh-CN-XiaoxiaoNeural`。
 - **怎么接进画面**：`src/compositions/ChinaPages.tsx` 每幕末尾一句 `<Audio src={staticFile(`audio/${scene.no}.mp3`)} />`，挂在 `<Series.Sequence>` 里，所以旁白永远从本幕第 0 帧开口。
-- **时长要对齐**：一页 220–350 帧 = 7.3–11.7 秒（07 海关长到 280、15 结语长到 350，都是被旁白撑长的），字幕 25–34 字，正常语速 5–6 秒念完，余量够。个别超长的会被幕尾切断，缩短文案、给它加帧数（改 `duration`）或把语速调快一档。
+- **时长要对齐**：`duration` 现在按「本幕 mp3 帧数 + 尾巴」写（见 `chinaPages.ts` 顶部注释，每行都标了「音频帧 + 尾巴 = 时长」）。尾巴统一 11–17 帧（0.35–0.55 秒），11–14 幕同属牛熊主题、压到 11–12 帧连成一口气。以前是 230–290 帧一刀切，常出现「语音讲完、画面干等一秒」。改文案重跑 TTS 后，回来按新的 mp3 时长调 `duration` 即可。
 - **念不对的符号**：脚本里有个 `SPOKEN` 字典专门做念法替换——`-100` 念「负 100」（负号不然会被 TTS 吞掉）、`+104%` 念「增长 104%」。以后遇到别的符号（`%`、`±`、`℃`）往这里加一条就行。
 - **结语那页**没有字幕框，旁白念的是画面上的那几行字（「景气在 AI 硬件…等风来……」+ 下面那句「所以，股票交易…」）——脚本里 `MANUAL = {'15': …}` 写死，改 `OUTRO_LINE` / `OUTRO_PUNCH` 时这边一起改。
 - **字幕**：仍然是「一句一幕的烧录字幕」，靠 `caption` 字段。想手动断行就在文案里敲 `\n`（`SceneFrame` 用了 `whiteSpace: pre-line`），两行各 30 字左右最稳；超过 35 字就会自动折成两行，容易落单字。要逐句时间轴字幕才需要 `@remotion/captions` + SRT。
@@ -109,7 +109,7 @@ npx remotion render src/index.ts TechExplainer out/clip.mp4 --frames=0-150
 
 ## 七、改「宏观与行业景气看板」这条片子的内容
 
-片子 id：`ChinaPages`，1920×1080 / 30fps / 4180 帧 ≈ 139 秒，16 幕（封面 → 12 个看板页 → 结语）。
+片子 id：`ChinaPages`，1920×1080 / 30fps / 3546 帧 ≈ 118 秒，16 幕（封面 → 12 个看板页 → 结语）。
 右上角胶囊是项目主页链接，左上编号后面那行标题已全部改成中文（`title` 字段），`SceneFrame` 会自动对中文标题切中文字体、放宽字距。结语那页：`OUTRO_LINE` 是两行大字（敲 `\n` 换行，66px、整段居中，第一行琥珀、第二行青），`OUTRO_PUNCH` 是细线下面那句 34px 的「所以，股票交易不能只看基本面，还有资金博弈。」，卡片左上角那颗小字写死在 `OutroPage.tsx` 里（现在是「A股熊了」）。结语页不放字幕——把 `caption` 写成空字符串，`SceneFrame` 就不会画字幕框。
 画面照着小程序截图里的组件重做：彩色页签、KPI 条、密集表格 + 迷你趋势线、折线 / 多线、柱线双轴、卡尺、提示条、红按钮。
 
@@ -159,7 +159,7 @@ npx remotion still src/index.ts ChinaPages out/x.png --frame=1170   # 第 1170 �
 npx remotion render src/index.ts ChinaPages out/china-pages.mp4
 ```
 
-`frame` 与幕的对应：每幕起始帧 = 前面所有幕 `duration` 之和（00 起 0、01 起 230、02 起 500、03 起 750、04 起 1040、05 起 1300、06 起 1570、07 起 1810、08 起 2090、09 起 2340、10 起 2590、11 起 2840、12 起 3100、13 起 3350、14 起 3600、15 起 3830）。
+`frame` 与幕的对应：每幕起始帧 = 前面所有幕 `duration` 之和（00 起 0、01 起 210、02 起 408、03 起 622、04 起 854、05 起 1082、06 起 1264、07 起 1458、08 起 1736、09 起 1936、10 起 2172、11 起 2380、12 起 2607、13 起 2791、14 起 3010、15 起 3206）。
 
 ### 七之补：浅色暖亮版（嵌浅色网页用）
 
@@ -174,7 +174,7 @@ npx remotion render src/index.ts ChinaPagesLight out/china-macro-analysis.mp4
 
 ## 八、动画都在哪
 
-所有动效都基于 `useCurrentFrame()`，工具函数集中在 `src/components/Anim.tsx`：`useIn(delay, dur)` 是 0→1 的弹性进度，`useBounce()` 带过冲（"跳一下"用这个），`useStagger(i, delay, step)` 做逐项错开，`lin(frame, start, dur)` 给循环里算线性进度（不能在里面用 hook）。每幕只有 220–290 帧，所以入场都控制在 90 帧内完成。
+所有动效都基于 `useCurrentFrame()`，工具函数集中在 `src/components/Anim.tsx`：`useIn(delay, dur)` 是 0→1 的弹性进度，`useBounce()` 带过冲（"跳一下"用这个），`useStagger(i, delay, step)` 做逐项错开，`lin(frame, start, dur)` 给循环里算线性进度（不能在里面用 hook）。每幕 184–340 帧，入场动画最晚的是 11 幕的卡尺（第 112 帧落定）、03 幕的刷新按钮（第 104 帧停），都留了余量。
 
 | 动效 | 在哪 | 怎么调 |
 |---|---|---|
