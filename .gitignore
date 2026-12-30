@@ -1,0 +1,14 @@
+# 依赖
+node_modules/
+
+# 渲染产物：视频、静帧、抽帧 QC 图，动辄几十上百 MB，不进仓库
+# 需要复用成片时走 Git Release / 网盘 / 对象存储，别塞进 git 历史
+out/
+
+# Remotion 的本地缓存
+.remotion/
+
+# 编辑器与系统垃圾
+.DS_Store
+Thumbs.db
+*.log

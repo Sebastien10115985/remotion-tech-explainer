@@ -1,0 +1,22 @@
+{
+  "name": "remotion-tech-explainer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "最小可运行的 Remotion 技术讲解视频骨架（深色 + 青色 + 烧录字幕）",
+  "scripts": {
+    "dev": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts TechExplainer out/tech-explainer.mp4",
+    "still": "remotion still src/index.ts TechExplainer out/still.png --frame=60"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.552",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.552"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2"
+  }
+}
